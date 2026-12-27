@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: [self-hosted, linux, x64, chromium-builder]
+    runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
       CHROMIUM_REVISION: ${{ inputs.chromium_revision || 'main' }}
