@@ -20,7 +20,7 @@ blink_symbol_level = 0
 v8_symbol_level = 0
 enable_nacl = false
 enable_printing = false
-enable_pdf = false
+enable_pdf = true
 proprietary_codecs = false
 ffmpeg_branding = "Chromium"
 EOF
