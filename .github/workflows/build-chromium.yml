@@ -1,5 +1,4 @@
 name: Build Chald Browser
-
 on:
   workflow_dispatch:
     inputs:
@@ -10,19 +9,18 @@ on:
       build_type:
         description: "Build configuration"
         type: choice
-        options: [Release, Debug]
+        options: [Release]
         default: Release
   push:
     branches: [main]
     paths:
       - "ChaldBrowser/**"
       - ".github/workflows/build-chromium.yml"
-
 permissions:
   contents: read
-
 jobs:
   build:
+    # Best-effort compact build on a GitHub-hosted runner; no self-hosted server.
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
@@ -30,30 +28,39 @@ jobs:
       BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
       CHROMIUM_SRC: ${{ github.workspace }}/ChaldBrowser/chromium/src
       DEPOT_TOOLS: ${{ github.workspace }}/ChaldBrowser/depot_tools
+      JOBS: 2
+    defaults:
+      run:
+        working-directory: ChaldBrowser
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Check build host
+      - name: Reclaim runner disk space
         run: |
           set -euxo pipefail
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/share/powershell
+          sudo rm -rf /usr/local/share/chromium
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
           df -h
           free -h
-          git --version
-          python3 --version
-          test "$(df --output=avail "$GITHUB_WORKSPACE" | tail -1)" -gt 80000000
-      - name: Fetch Chromium
-        working-directory: ChaldBrowser
+          AVAILABLE_KB="$(df --output=avail "$GITHUB_WORKSPACE" | tail -1 | tr -d ' ')"
+          echo "Available workspace disk: ${AVAILABLE_KB} KB"
+          # 100 GB is a minimum preflight floor, not a guarantee of success.
+          test "$AVAILABLE_KB" -gt 100000000
+      - name: Fetch Chromium (shallow)
         run: ./scripts/bootstrap.sh
-      - name: Build Chromium
-        working-directory: ChaldBrowser
+      - name: Build compact Chromium
         run: ./scripts/build.sh
-      - name: Package
-        working-directory: ChaldBrowser
+      - name: Package runtime files
         run: ./scripts/package.sh
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: chald-browser-linux-x64-${{ inputs.build_type || 'Release' }}
+          name: chald-browser-linux-x64-compact
           path: ChaldBrowser/artifacts/ChaldBrowser-linux-x64.tar.gz
           if-no-files-found: error
           retention-days: 14
